@@ -6,6 +6,10 @@ description: "Query your codebase with natural language using Code-Graph-RAG's i
 
 Code-Graph-RAG lets you ask questions about your codebase in plain English. The system translates your questions into Cypher queries, executes them against the knowledge graph, and returns relevant results with source code snippets.
 
+!!! tip "Writing Cypher directly?"
+    See the [Cypher Query Guide](cypher-query-guide.md) for the graph schema, Memgraph dialect
+    rules, validated recipes, and an error-message decoder.
+
 ## Starting the CLI
 
 ```bash
