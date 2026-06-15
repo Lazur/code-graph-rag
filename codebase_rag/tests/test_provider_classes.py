@@ -12,6 +12,7 @@ from codebase_rag.providers.base import (
     AnthropicProvider,
     AzureOpenAIProvider,
     GoogleProvider,
+    LMStudioProvider,
     ModelProvider,
     OllamaProvider,
     OpenAIProvider,
@@ -50,6 +51,12 @@ class TestProviderRegistry:
         )
         assert isinstance(azure_provider, AzureOpenAIProvider)
         assert azure_provider.provider_name == Provider.AZURE
+
+        lmstudio_provider = get_provider(
+            Provider.LMSTUDIO, endpoint="http://localhost:1234/v1"
+        )
+        assert isinstance(lmstudio_provider, LMStudioProvider)
+        assert lmstudio_provider.provider_name == Provider.LMSTUDIO
 
     def test_get_invalid_provider(self) -> None:
         with pytest.raises(ValueError, match="Unknown provider 'invalid_provider'"):
@@ -204,6 +211,225 @@ class TestOllamaProvider:
         provider = OllamaProvider()
         with pytest.raises(ValueError, match="Ollama server not responding"):
             provider.validate_config()
+
+
+class TestLMStudioProvider:
+    def test_lmstudio_configuration(self) -> None:
+        provider = LMStudioProvider(
+            endpoint="http://localhost:1234/v1", api_key="lmstudio"
+        )
+        assert provider.provider_name == Provider.LMSTUDIO
+        assert provider.endpoint == "http://localhost:1234/v1"
+        assert provider.api_key == "lmstudio"
+
+    def test_lmstudio_custom_endpoint(self) -> None:
+        provider = LMStudioProvider(
+            endpoint="http://remote-lmstudio:1234/v1", api_key="custom-key"
+        )
+        assert provider.endpoint == "http://remote-lmstudio:1234/v1"
+        assert provider.api_key == "custom-key"
+
+    @patch("httpx.Client")
+    def test_lmstudio_validation_success(self, mock_client: Any) -> None:
+        mock_response = MagicMock()
+        mock_response.status_code = 200
+        mock_client.return_value.__enter__.return_value.get.return_value = mock_response
+
+        provider = LMStudioProvider()
+        provider.validate_config()
+
+    @patch("httpx.Client")
+    def test_lmstudio_validation_server_not_running(self, mock_client: Any) -> None:
+        mock_response = MagicMock()
+        mock_response.status_code = 404
+        mock_client.return_value.__enter__.return_value.get.return_value = mock_response
+
+        provider = LMStudioProvider()
+        with pytest.raises(ValueError, match="LM Studio server not responding"):
+            provider.validate_config()
+
+    @patch("httpx.Client")
+    def test_lmstudio_validation_connection_error(self, mock_client: Any) -> None:
+        import httpx
+
+        mock_client.return_value.__enter__.return_value.get.side_effect = (
+            httpx.ConnectError("Connection failed")
+        )
+
+        provider = LMStudioProvider()
+        with pytest.raises(ValueError, match="LM Studio server not responding"):
+            provider.validate_config()
+
+    @patch("codebase_rag.providers.base.PydanticOpenAIProvider")
+    @patch("codebase_rag.providers.base.OpenAIChatModel")
+    @patch("codebase_rag.providers.base._ensure_lmstudio_model_loaded")
+    @patch("codebase_rag.providers.base.check_lmstudio_running")
+    def test_lmstudio_auto_load_invoked_on_create(
+        self,
+        mock_check: Any,
+        mock_ensure_loaded: Any,
+        mock_chat_model: Any,
+        mock_openai_provider: Any,
+    ) -> None:
+        mock_check.return_value = True
+        provider = LMStudioProvider(
+            endpoint="http://localhost:1234/v1", auto_load=True
+        )
+        provider.create_model("qwen/qwen3.6-35b-a3b")
+        mock_ensure_loaded.assert_called_once_with(
+            "http://localhost:1234", "qwen/qwen3.6-35b-a3b"
+        )
+
+    @patch("codebase_rag.providers.base.PydanticOpenAIProvider")
+    @patch("codebase_rag.providers.base.OpenAIChatModel")
+    @patch("codebase_rag.providers.base._ensure_lmstudio_model_loaded")
+    @patch("codebase_rag.providers.base.check_lmstudio_running")
+    def test_lmstudio_auto_load_skipped_when_disabled(
+        self,
+        mock_check: Any,
+        mock_ensure_loaded: Any,
+        mock_chat_model: Any,
+        mock_openai_provider: Any,
+    ) -> None:
+        mock_check.return_value = True
+        provider = LMStudioProvider(auto_load=False)
+        provider.create_model("any-model")
+        mock_ensure_loaded.assert_not_called()
+
+    @patch("httpx.Client")
+    def test_ensure_loaded_noop_when_already_loaded(
+        self, mock_client: Any
+    ) -> None:
+        from codebase_rag.providers.base import _ensure_lmstudio_model_loaded
+
+        catalog_response = MagicMock()
+        catalog_response.status_code = 200
+        catalog_response.json.return_value = {
+            "data": [{"id": "mistral", "state": "loaded"}]
+        }
+        mock_client.return_value.__enter__.return_value.get.return_value = (
+            catalog_response
+        )
+
+        _ensure_lmstudio_model_loaded("http://localhost:1234", "mistral")
+        mock_client.return_value.__enter__.return_value.post.assert_not_called()
+
+    @patch("httpx.Client")
+    def test_ensure_loaded_posts_when_not_loaded(self, mock_client: Any) -> None:
+        from codebase_rag.providers.base import _ensure_lmstudio_model_loaded
+
+        catalog_response = MagicMock()
+        catalog_response.status_code = 200
+        catalog_response.json.return_value = {
+            "data": [{"id": "mistral", "state": "not-loaded"}]
+        }
+        load_response = MagicMock()
+        load_response.status_code = 200
+
+        ctx = mock_client.return_value.__enter__.return_value
+        ctx.get.return_value = catalog_response
+        ctx.post.return_value = load_response
+
+        _ensure_lmstudio_model_loaded("http://localhost:1234", "mistral")
+        ctx.post.assert_called_once_with(
+            "http://localhost:1234/api/v1/models/load", json={"model": "mistral"}
+        )
+
+    @patch("httpx.Client")
+    def test_ensure_loaded_raises_when_model_missing(
+        self, mock_client: Any
+    ) -> None:
+        from codebase_rag.providers.base import _ensure_lmstudio_model_loaded
+
+        catalog_response = MagicMock()
+        catalog_response.status_code = 200
+        catalog_response.json.return_value = {"data": []}
+        mock_client.return_value.__enter__.return_value.get.return_value = (
+            catalog_response
+        )
+
+        with pytest.raises(ValueError, match="not available in LM Studio"):
+            _ensure_lmstudio_model_loaded("http://localhost:1234", "ghost-model")
+
+    @patch("httpx.Client")
+    def test_ensure_loaded_noop_v1_schema_already_loaded(
+        self, mock_client: Any
+    ) -> None:
+        """v1 /api/v1/models uses 'models'/'key'/'loaded_instances'."""
+        from codebase_rag.providers.base import _ensure_lmstudio_model_loaded
+
+        catalog_response = MagicMock()
+        catalog_response.status_code = 200
+        catalog_response.json.return_value = {
+            "models": [
+                {
+                    "key": "text-to-cypher-gemma-3-4b-instruct-mlx",
+                    "loaded_instances": [{"id": "text-to-cypher-gemma-3-4b-instruct-mlx"}],
+                }
+            ]
+        }
+        mock_client.return_value.__enter__.return_value.get.return_value = (
+            catalog_response
+        )
+
+        _ensure_lmstudio_model_loaded(
+            "http://localhost:1234", "text-to-cypher-gemma-3-4b-instruct-mlx"
+        )
+        mock_client.return_value.__enter__.return_value.post.assert_not_called()
+
+    @patch("httpx.Client")
+    def test_ensure_loaded_posts_v1_schema_not_loaded(self, mock_client: Any) -> None:
+        from codebase_rag.providers.base import _ensure_lmstudio_model_loaded
+
+        catalog_response = MagicMock()
+        catalog_response.status_code = 200
+        catalog_response.json.return_value = {
+            "models": [{"key": "qwen/qwen3.6-35b-a3b", "loaded_instances": []}]
+        }
+        load_response = MagicMock()
+        load_response.status_code = 200
+
+        ctx = mock_client.return_value.__enter__.return_value
+        ctx.get.return_value = catalog_response
+        ctx.post.return_value = load_response
+
+        _ensure_lmstudio_model_loaded("http://localhost:1234", "qwen/qwen3.6-35b-a3b")
+        ctx.post.assert_called_once_with(
+            "http://localhost:1234/api/v1/models/load",
+            json={"model": "qwen/qwen3.6-35b-a3b"},
+        )
+
+    @patch("httpx.Client")
+    def test_ensure_loaded_raises_v1_schema_missing(self, mock_client: Any) -> None:
+        from codebase_rag.providers.base import _ensure_lmstudio_model_loaded
+
+        catalog_response = MagicMock()
+        catalog_response.status_code = 200
+        catalog_response.json.return_value = {
+            "models": [{"key": "some-other-model", "loaded_instances": []}]
+        }
+        mock_client.return_value.__enter__.return_value.get.return_value = (
+            catalog_response
+        )
+
+        with pytest.raises(ValueError, match="not available in LM Studio"):
+            _ensure_lmstudio_model_loaded("http://localhost:1234", "ghost-model")
+
+    @patch("httpx.Client")
+    def test_ensure_loaded_warns_on_old_lmstudio_build(
+        self, mock_client: Any
+    ) -> None:
+        from codebase_rag.providers.base import _ensure_lmstudio_model_loaded
+
+        catalog_response = MagicMock()
+        catalog_response.status_code = 404
+        mock_client.return_value.__enter__.return_value.get.return_value = (
+            catalog_response
+        )
+
+        # Should not raise; old builds without /api/v1 just emit a warning.
+        _ensure_lmstudio_model_loaded("http://localhost:1234", "mistral")
+        mock_client.return_value.__enter__.return_value.post.assert_not_called()
 
 
 class TestAnthropicProvider:

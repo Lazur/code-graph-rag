@@ -1,0 +1,25 @@
+# NL->Cypher eval set. One question per line. Blank lines and #comments ignored.
+# Run:  uv run python scripts/cypher_eval.py -f scripts/eval_queries.txt
+# Add expected behaviour as a comment above each query so regressions are obvious.
+
+# --- counts (must return a single count row, not a list) ---
+how many classes are there?
+how many functions are there?
+count the modules
+
+# --- class methods (by short name; relies on DEFINES_METHOD + ENDS WITH) ---
+what methods does CommercetoolsApiService have?
+list the methods of CodeRetriever
+
+# --- callers / call edges (relies on CALLS) ---
+what functions call fetch_all?
+what does load_parsers call?
+
+# --- path / file lookups (STARTS WITH for paths) ---
+list files in the codebase_rag/services folder
+find the main README file
+find all python files
+
+# --- decorators / keyword search ---
+find all functions decorated with app.command
+find things related to memgraph

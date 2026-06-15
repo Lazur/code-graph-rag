@@ -175,6 +175,34 @@ CYPHER_MODEL=codellama
 CYPHER_ENDPOINT=http://localhost:11434/v1
 ```
 
+#### Option 1b: All LM Studio (Local Models, OpenAI-compatible)
+
+LM Studio exposes an OpenAI-compatible Chat Completions API on `http://localhost:1234/v1`. The provider auto-loads the requested model via LM Studio's native v1 REST API (`/api/v1/models/load`, released in LM Studio 0.4.0) if it isn't already loaded.
+
+```bash
+# .env file
+ORCHESTRATOR_PROVIDER=lmstudio
+ORCHESTRATOR_MODEL=qwen/qwen3.6-35b-a3b
+
+CYPHER_PROVIDER=lmstudio
+CYPHER_MODEL=text-to-cypher-gemma-3-4b-instruct-mlx
+
+# Optional overrides (defaults shown):
+# LMSTUDIO_BASE_URL=http://localhost:1234
+# LMSTUDIO_AUTO_LOAD=true
+# LMSTUDIO_LOAD_TIMEOUT=120
+```
+
+Or via CLI:
+
+```bash
+python -m codebase_rag.main start \
+  --orchestrator lmstudio:qwen/qwen3.6-35b-a3b \
+  --cypher       lmstudio:text-to-cypher-gemma-3-4b-instruct-mlx
+```
+
+> **Note**: Tool-calling support depends on the loaded model — pick an instruct/tool-calling-capable model (Qwen3, Llama 3.1+, Mistral-Nemo, etc.). If you're on an older LM Studio build without the `/api/v1` REST surface (pre-0.4.0), preload models in the LM Studio UI before starting.
+
 #### Option 2: All OpenAI Models
 ```bash
 # .env file

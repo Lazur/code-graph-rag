@@ -1,0 +1,107 @@
+2026-06-14 23:58:14.073 | DEBUG    | codebase_rag.parser_loader:_try_load_from_submodule:36 - Building Python bindings for php...
+2026-06-14 23:58:14.233 | DEBUG    | codebase_rag.parser_loader:_try_load_from_submodule:46 - Failed to build php bindings: stdout=configuration error: `project.license` must be valid exactly by one definition (0 matches found):
+
+    - {type: string, format: 'SPDX'}
+    - type: table
+      keys:
+        'file': {type: string}
+      required: ['file']
+    - type: table
+      keys:
+        'text': {type: string}
+      required: ['text']
+
+DESCRIPTION:
+    `Project license <https://peps.python.org/pep-0621/#license>`_.
+
+GIVEN VALUE:
+    "LICENSE"
+
+OFFENDING RULE: 'oneOf'
+
+DEFINITION:
+    {
+        "oneOf": [
+            {
+                "type": "string",
+                "description": "An SPDX license identifier",
+                "format": "SPDX"
+            },
+            {
+                "type": "object",
+                "properties": {
+                    "file": {
+                        "type": "string",
+                        "$$description": [
+                            "Relative path to the file (UTF-8) which contains the license for the",
+                            "project."
+                        ]
+                    }
+                },
+                "required": [
+                    "file"
+                ]
+            },
+            {
+                "type": "object",
+                "properties": {
+                    "text": {
+                        "type": "string",
+                        "$$description": [
+                            "The license of the project whose meaning is that of the",
+                            "`License field from the core metadata",
+                            "<https://packaging.python.org/specifications/core-metadata/#license>`_."
+                        ]
+                    }
+                },
+                "required": [
+                    "text"
+                ]
+            }
+        ]
+    }
+
+For more details about `format` see
+https://validate-pyproject.readthedocs.io/en/latest/api/validate_pyproject.formats.html
+
+, stderr=Traceback (most recent call last):
+  File "/Users/klazur/Projects/ai/code-graph-rag/grammars/tree-sitter-php/setup.py", line 47, in <module>
+    setup(
+  File "/Users/klazur/Projects/ai/code-graph-rag/.venv/lib/python3.12/site-packages/setuptools/__init__.py", line 117, in setup
+    return distutils.core.setup(**attrs)  # type: ignore[return-value]
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/klazur/Projects/ai/code-graph-rag/.venv/lib/python3.12/site-packages/setuptools/_distutils/core.py", line 160, in setup
+    dist.parse_config_files()
+  File "/Users/klazur/Projects/ai/code-graph-rag/.venv/lib/python3.12/site-packages/_virtualenv.py", line 21, in parse_config_files
+    result = old_parse_config_files(self, *args, **kwargs)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/klazur/Projects/ai/code-graph-rag/.venv/lib/python3.12/site-packages/setuptools/dist.py", line 762, in parse_config_files
+    pyprojecttoml.apply_configuration(self, filename, ignore_option_errors)
+  File "/Users/klazur/Projects/ai/code-graph-rag/.venv/lib/python3.12/site-packages/setuptools/config/pyprojecttoml.py", line 72, in apply_configuration
+    config = read_configuration(filepath, True, ignore_option_errors, dist)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/klazur/Projects/ai/code-graph-rag/.venv/lib/python3.12/site-packages/setuptools/config/pyprojecttoml.py", line 140, in read_configuration
+    validate(subset, filepath)
+  File "/Users/klazur/Projects/ai/code-graph-rag/.venv/lib/python3.12/site-packages/setuptools/config/pyprojecttoml.py", line 61, in validate
+    raise ValueError(f"{error}\n{summary}") from None
+ValueError: invalid pyproject.toml config: `project.license`.
+configuration error: `project.license` must be valid exactly by one definition (0 matches found):
+
+    - {type: string, format: 'SPDX'}
+    - type: table
+      keys:
+        'file': {type: string}
+      required: ['file']
+    - type: table
+      keys:
+        'text': {type: string}
+      required: ['text']
+
+
+2026-06-14 23:58:14.246 | INFO     | codebase_rag.mcp.server:serve_stdio:141 - [GraphCode MCP] Starting MCP server...
+2026-06-14 23:58:14 | INFO     | [GraphCode MCP] Project root resolved to: /Users/klazur/Projects/ai/code-graph-rag
+2026-06-14 23:58:14 | INFO     | [GraphCode MCP] Using project root: /Users/klazur/Projects/ai/code-graph-rag
+2026-06-14 23:58:14 | INFO     | [GraphCode MCP] Initializing services...
+[1;31mMCP Server Error: Failed to initialize CypherGenerator: Model [0m
+[1;31m'text-to-cypher-gemma-3-4b-instruct-mlx'[0m[1;31m is not available in LM Studio. Download it [0m
+[1;31mvia LM Studio's UI or set a different *_MODEL.[0m

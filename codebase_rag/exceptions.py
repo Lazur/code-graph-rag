@@ -23,6 +23,15 @@ OLLAMA_NOT_RUNNING = (
     "Ollama server not responding at {endpoint}. "
     "Make sure Ollama is running: ollama serve"
 )
+LMSTUDIO_NOT_RUNNING = (
+    "LM Studio server not responding at {endpoint}. "
+    "Make sure LM Studio is running with the local server enabled."
+)
+LMSTUDIO_MODEL_NOT_FOUND = (
+    "Model '{model_id}' is not available in LM Studio. "
+    "Download it via LM Studio's UI or set a different *_MODEL."
+)
+LMSTUDIO_LOAD_FAILED = "LM Studio failed to load model '{model_id}': {error}"
 UNKNOWN_PROVIDER = "Unknown provider '{provider}'. Available providers: {available}"
 
 # (H) Dependency errors

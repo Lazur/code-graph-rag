@@ -23,6 +23,7 @@ class Provider(StrEnum):
     COHERE = "cohere"
     LOCAL = "local"
     VLLM = "vllm"
+    LMSTUDIO = "lmstudio"
 
 
 class Color(StrEnum):
@@ -149,6 +150,12 @@ class GoogleProviderType(StrEnum):
 # (H) Provider endpoints
 OPENAI_DEFAULT_ENDPOINT = "https://api.openai.com/v1"
 OLLAMA_HEALTH_PATH = "/api/tags"
+LMSTUDIO_DEFAULT_BASE_URL = "http://localhost:1234"
+LMSTUDIO_HEALTH_PATH = "/models"
+LMSTUDIO_REST_MODELS_PATH = "/api/v1/models"
+LMSTUDIO_REST_LOAD_PATH = "/api/v1/models/load"
+LMSTUDIO_STATE_LOADED = "loaded"
+LMSTUDIO_STATE_NOT_LOADED = "not-loaded"
 GOOGLE_CLOUD_SCOPE = "https://www.googleapis.com/auth/cloud-platform"
 V1_PATH = "/v1"
 
@@ -697,6 +704,9 @@ TABLE_ROW_CYPHER_MODEL = "Cypher Model"
 TABLE_ROW_OLLAMA_ENDPOINT = "Ollama Endpoint"
 TABLE_ROW_OLLAMA_ORCHESTRATOR = "Ollama Endpoint (Orchestrator)"
 TABLE_ROW_OLLAMA_CYPHER = "Ollama Endpoint (Cypher)"
+TABLE_ROW_LMSTUDIO_ENDPOINT = "LM Studio Endpoint"
+TABLE_ROW_LMSTUDIO_ORCHESTRATOR = "LM Studio Endpoint (Orchestrator)"
+TABLE_ROW_LMSTUDIO_CYPHER = "LM Studio Endpoint (Cypher)"
 TABLE_ROW_EDIT_CONFIRMATION = "Edit Confirmation"
 TABLE_ROW_TARGET_REPOSITORY = "Target Repository"
 
@@ -1000,6 +1010,15 @@ CYPHER_PREFIX = "cypher"
 CYPHER_SEMICOLON = ";"
 CYPHER_BACKTICK = "`"
 CYPHER_MATCH_KEYWORD = "MATCH"
+# Literal escape sequences (backslash + letter, two characters) that some local
+# models emit instead of real whitespace. Memgraph rejects a stray backslash
+# outside a string literal, so these must be turned back into whitespace.
+CYPHER_LITERAL_ESCAPES: tuple[tuple[str, str], ...] = (
+    ("\\r\\n", "\n"),
+    ("\\n", "\n"),
+    ("\\r", "\n"),
+    ("\\t", " "),
+)
 CYPHER_DANGEROUS_KEYWORDS: frozenset[str] = frozenset(
     {
         "DELETE",

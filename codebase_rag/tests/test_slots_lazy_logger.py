@@ -8,6 +8,7 @@ import pytest
 from codebase_rag.graph_loader import GraphLoader
 from codebase_rag.providers.base import (
     GoogleProvider,
+    LMStudioProvider,
     ModelProvider,
     OllamaProvider,
     OpenAIProvider,
@@ -51,6 +52,7 @@ SLOTS_CLASSES: list[tuple[type, tuple[str, ...]]] = [
     ),
     (OpenAIProvider, ("api_key", "endpoint")),
     (OllamaProvider, ("endpoint", "api_key")),
+    (LMStudioProvider, ("endpoint", "api_key", "auto_load")),
 ]
 
 GRAPH_LOADER_SLOTS = (

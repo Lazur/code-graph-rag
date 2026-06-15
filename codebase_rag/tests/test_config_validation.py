@@ -11,6 +11,7 @@ class TestValidateApiKey:
             (cs.Provider.OLLAMA, "llama3"),
             (cs.Provider.LOCAL, "local-model"),
             (cs.Provider.VLLM, "vllm-model"),
+            (cs.Provider.LMSTUDIO, "text-to-cypher-gemma-3-4b-instruct-mlx"),
         ],
     )
     def test_local_providers_skip_validation(
