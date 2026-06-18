@@ -6,6 +6,10 @@ description: "Knowledge graph schema with node types, relationships, and languag
 
 The knowledge graph uses a unified schema across all supported languages.
 
+!!! tip "Writing queries?"
+    See the [Cypher Query Guide](../guide/cypher-query-guide.md) for Memgraph dialect rules,
+    validated query recipes, and fixes for common mistakes.
+
 ## Node Types
 
 | Label | Properties |

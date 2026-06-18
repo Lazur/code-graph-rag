@@ -461,7 +461,16 @@ LANGUAGE_SPECS: dict[cs.SupportedLanguage, LanguageSpec] = {
     ),
 }
 
-_EXTENSION_TO_SPEC: dict[str, LanguageSpec] = {}
+_EXTENSION_TO_SPEC: dict[str, LanguageSpec] = {    
+    "php": LanguageSpec(
+        language="php",
+        file_extensions=('.php',),
+        function_node_types=('function_static_declaration', 'function_definition', 'arrow_function', 'anonymous_function'),
+        class_node_types=('named_type', 'class_declaration', 'interface_declaration', 'trait_declaration', 'object_creation_expression', 'disjunctive_normal_form_type', 'primitive_type', 'intersection_type', 'union_type', 'enum_declaration', 'optional_type'),
+        module_node_types=('program',),
+        call_node_types=('member_call_expression', 'scoped_call_expression', 'nullsafe_member_call_expression', 'function_call_expression'),
+    ),
+}
 for _config in LANGUAGE_SPECS.values():
     for _ext in _config.file_extensions:
         _EXTENSION_TO_SPEC[_ext] = _config

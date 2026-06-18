@@ -9,7 +9,7 @@ from pydantic_ai import Agent, DeferredToolRequests, Tool
 from .. import constants as cs
 from .. import exceptions as ex
 from .. import logs as ls
-from ..config import ModelConfig, settings
+from ..config import LOCAL_PROVIDERS, ModelConfig, settings
 from ..prompts import (
     CYPHER_SYSTEM_PROMPT,
     LOCAL_CYPHER_SYSTEM_PROMPT,
@@ -61,6 +61,13 @@ def _clean_cypher_response(response_text: str) -> str:
         if query.lower().startswith(cs.CYPHER_PREFIX):
             query = query[len(cs.CYPHER_PREFIX) :].strip()
 
+    # Local models sometimes emit the query as a single escaped line (literal
+    # "\n"/"\t" rather than real whitespace); Memgraph rejects the stray
+    # backslashes, so convert them back into whitespace.
+    for escaped, actual in cs.CYPHER_LITERAL_ESCAPES:
+        query = query.replace(escaped, actual)
+    query = query.strip()
+
     if not query.endswith(cs.CYPHER_SEMICOLON):
         query += cs.CYPHER_SEMICOLON
     return query
@@ -101,7 +108,7 @@ class CypherGenerator:
 
             system_prompt = (
                 LOCAL_CYPHER_SYSTEM_PROMPT
-                if config.provider == cs.Provider.OLLAMA
+                if config.provider in LOCAL_PROVIDERS
                 else CYPHER_SYSTEM_PROMPT
             )
 

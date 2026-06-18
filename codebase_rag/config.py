@@ -95,7 +95,9 @@ def format_missing_api_key_errors(
     return error_msg
 
 
-LOCAL_PROVIDERS = frozenset({cs.Provider.OLLAMA, cs.Provider.LOCAL, cs.Provider.VLLM})
+LOCAL_PROVIDERS = frozenset(
+    {cs.Provider.OLLAMA, cs.Provider.LOCAL, cs.Provider.VLLM, cs.Provider.LMSTUDIO}
+)
 
 
 @dataclass
@@ -187,6 +189,14 @@ class AppConfig(BaseSettings):
     @property
     def ollama_endpoint(self) -> str:
         return f"{self.OLLAMA_BASE_URL.rstrip('/')}/v1"
+
+    LMSTUDIO_BASE_URL: str = cs.LMSTUDIO_DEFAULT_BASE_URL
+    LMSTUDIO_AUTO_LOAD: bool = True
+    LMSTUDIO_LOAD_TIMEOUT: float = 120.0
+
+    @property
+    def lmstudio_endpoint(self) -> str:
+        return f"{self.LMSTUDIO_BASE_URL.rstrip('/')}/v1"
 
     TARGET_REPO_PATH: str = "."
     SHELL_COMMAND_TIMEOUT: int = 30

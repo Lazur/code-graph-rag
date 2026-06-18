@@ -184,6 +184,46 @@ class OllamaProvider(ModelProvider):
         return OpenAIChatModel(model_id, provider=provider)
 
 
+class LMStudioProvider(ModelProvider):
+    __slots__ = ("endpoint", "api_key", "auto_load")
+
+    def __init__(
+        self,
+        endpoint: str | None = None,
+        api_key: str = cs.DEFAULT_API_KEY,
+        auto_load: bool | None = None,
+        **kwargs: str | int | None,
+    ) -> None:
+        super().__init__(**kwargs)
+        self.endpoint = endpoint or settings.lmstudio_endpoint
+        self.api_key = api_key
+        self.auto_load = (
+            settings.LMSTUDIO_AUTO_LOAD if auto_load is None else bool(auto_load)
+        )
+
+    @property
+    def provider_name(self) -> cs.Provider:
+        return cs.Provider.LMSTUDIO
+
+    def validate_config(self) -> None:
+        if not check_lmstudio_running(self.endpoint):
+            raise ValueError(ex.LMSTUDIO_NOT_RUNNING.format(endpoint=self.endpoint))
+
+    def create_model(
+        self, model_id: str, **kwargs: str | int | None
+    ) -> OpenAIChatModel:
+        self.validate_config()
+
+        if self.auto_load:
+            base_url = self.endpoint.rstrip("/")
+            if base_url.endswith(cs.V1_PATH):
+                base_url = base_url[: -len(cs.V1_PATH)]
+            _ensure_lmstudio_model_loaded(base_url, model_id)
+
+        provider = PydanticOpenAIProvider(api_key=self.api_key, base_url=self.endpoint)
+        return OpenAIChatModel(model_id, provider=provider)
+
+
 class AnthropicProvider(ModelProvider):
     __slots__ = ("api_key",)
 
@@ -257,6 +297,7 @@ PROVIDER_REGISTRY: dict[str, type[ModelProvider]] = {
     cs.Provider.OLLAMA: OllamaProvider,
     cs.Provider.ANTHROPIC: AnthropicProvider,
     cs.Provider.AZURE: AzureOpenAIProvider,
+    cs.Provider.LMSTUDIO: LMStudioProvider,
 }
 
 
@@ -305,3 +346,101 @@ def check_ollama_running(endpoint: str | None = None) -> bool:
             return response.status_code == cs.HTTP_OK
     except (httpx.RequestError, httpx.TimeoutException):
         return False
+
+
+def check_lmstudio_running(endpoint: str | None = None) -> bool:
+    endpoint = endpoint or settings.lmstudio_endpoint
+    try:
+        health_url = endpoint.rstrip("/") + cs.LMSTUDIO_HEALTH_PATH
+        with httpx.Client(timeout=settings.OLLAMA_HEALTH_TIMEOUT) as client:
+            response = client.get(health_url)
+            return response.status_code == cs.HTTP_OK
+    except (httpx.RequestError, httpx.TimeoutException):
+        return False
+
+
+def _lmstudio_model_key(entry: dict[str, object]) -> object:
+    """Catalog identifier across LM Studio schemas (v1 'key', v0 'id')."""
+    return entry.get("key") or entry.get("id")
+
+
+def _lmstudio_model_loaded(entry: dict[str, object]) -> bool:
+    """Whether a catalog entry is loaded.
+
+    The v1 catalog reports a ``loaded_instances`` list (non-empty when loaded);
+    the older v0 surface reports a ``state`` string instead.
+    """
+    if "loaded_instances" in entry:
+        return bool(entry["loaded_instances"])
+    return entry.get("state") == cs.LMSTUDIO_STATE_LOADED
+
+
+def _ensure_lmstudio_model_loaded(base_url: str, model_id: str) -> None:
+    """Ensure ``model_id`` is loaded in LM Studio, loading it via the REST API if not.
+
+    LM Studio's OpenAI-compatible ``/v1/models`` only lists loaded models, so we
+    use the native v1 REST surface at ``/api/v1/models`` (released in LM Studio
+    0.4.0). Older builds without it will respond 404 and we warn instead of failing.
+    """
+    catalog_url = base_url + cs.LMSTUDIO_REST_MODELS_PATH
+    try:
+        with httpx.Client(timeout=settings.OLLAMA_HEALTH_TIMEOUT) as client:
+            response = client.get(catalog_url)
+    except (httpx.RequestError, httpx.TimeoutException) as e:
+        raise ValueError(
+            ex.LMSTUDIO_LOAD_FAILED.format(model_id=model_id, error=e)
+        ) from e
+
+    if response.status_code == 404:
+        logger.warning(
+            "LM Studio /api/v1 not available; skipping auto-load for '{}'. "
+            "Preload the model in LM Studio if chat requests fail.",
+            model_id,
+        )
+        return
+
+    if response.status_code != cs.HTTP_OK:
+        raise ValueError(
+            ex.LMSTUDIO_LOAD_FAILED.format(
+                model_id=model_id, error=f"HTTP {response.status_code}"
+            )
+        )
+
+    payload = response.json()
+    if isinstance(payload, dict):
+        # v1 wraps the catalog under "models"; the older v0 surface used "data".
+        entries = payload.get("models") or payload.get("data") or []
+    else:
+        entries = payload
+    entry = next(
+        (
+            e
+            for e in entries
+            if isinstance(e, dict) and _lmstudio_model_key(e) == model_id
+        ),
+        None,
+    )
+
+    if entry is None:
+        raise ValueError(ex.LMSTUDIO_MODEL_NOT_FOUND.format(model_id=model_id))
+
+    if _lmstudio_model_loaded(entry):
+        return
+
+    load_url = base_url + cs.LMSTUDIO_REST_LOAD_PATH
+    try:
+        with httpx.Client(timeout=settings.LMSTUDIO_LOAD_TIMEOUT) as client:
+            load_response = client.post(load_url, json={"model": model_id})
+    except (httpx.RequestError, httpx.TimeoutException) as e:
+        raise ValueError(
+            ex.LMSTUDIO_LOAD_FAILED.format(model_id=model_id, error=e)
+        ) from e
+
+    if load_response.status_code != cs.HTTP_OK:
+        raise ValueError(
+            ex.LMSTUDIO_LOAD_FAILED.format(
+                model_id=model_id,
+                error=f"HTTP {load_response.status_code}: {load_response.text}",
+            )
+        )
+    logger.info("Loaded model '{}' in LM Studio.", model_id)

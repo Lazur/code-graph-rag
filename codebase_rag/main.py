@@ -289,22 +289,42 @@ def _create_configuration_table(
         f"{cypher_config.model_id} ({cypher_config.provider})",
     )
 
-    orch_endpoint = (
-        orchestrator_config.endpoint
-        if orchestrator_config.provider == cs.Provider.OLLAMA
-        else None
-    )
-    cypher_endpoint = (
-        cypher_config.endpoint if cypher_config.provider == cs.Provider.OLLAMA else None
-    )
+    _LOCAL_PROVIDER_TABLE_LABELS: dict[str, tuple[str, str, str]] = {
+        cs.Provider.OLLAMA: (
+            cs.TABLE_ROW_OLLAMA_ENDPOINT,
+            cs.TABLE_ROW_OLLAMA_ORCHESTRATOR,
+            cs.TABLE_ROW_OLLAMA_CYPHER,
+        ),
+        cs.Provider.LMSTUDIO: (
+            cs.TABLE_ROW_LMSTUDIO_ENDPOINT,
+            cs.TABLE_ROW_LMSTUDIO_ORCHESTRATOR,
+            cs.TABLE_ROW_LMSTUDIO_CYPHER,
+        ),
+    }
 
-    if orch_endpoint and cypher_endpoint and orch_endpoint == cypher_endpoint:
-        table.add_row(cs.TABLE_ROW_OLLAMA_ENDPOINT, orch_endpoint)
+    orch_local = orchestrator_config.provider in _LOCAL_PROVIDER_TABLE_LABELS
+    cypher_local = cypher_config.provider in _LOCAL_PROVIDER_TABLE_LABELS
+    orch_endpoint = orchestrator_config.endpoint if orch_local else None
+    cypher_endpoint = cypher_config.endpoint if cypher_local else None
+
+    if (
+        orch_local
+        and cypher_local
+        and orchestrator_config.provider == cypher_config.provider
+        and orch_endpoint == cypher_endpoint
+        and orch_endpoint
+    ):
+        shared_label, _, _ = _LOCAL_PROVIDER_TABLE_LABELS[orchestrator_config.provider]
+        table.add_row(shared_label, orch_endpoint)
     else:
         if orch_endpoint:
-            table.add_row(cs.TABLE_ROW_OLLAMA_ORCHESTRATOR, orch_endpoint)
+            _, orch_label, _ = _LOCAL_PROVIDER_TABLE_LABELS[
+                orchestrator_config.provider
+            ]
+            table.add_row(orch_label, orch_endpoint)
         if cypher_endpoint:
-            table.add_row(cs.TABLE_ROW_OLLAMA_CYPHER, cypher_endpoint)
+            _, _, cypher_label = _LOCAL_PROVIDER_TABLE_LABELS[cypher_config.provider]
+            table.add_row(cypher_label, cypher_endpoint)
 
     confirmation_status = (
         cs.CONFIRM_ENABLED if app_context.session.confirm_edits else cs.CONFIRM_DISABLED
@@ -569,6 +589,13 @@ def _create_model_from_string(
             endpoint=settings.ollama_endpoint,
             api_key=cs.DEFAULT_API_KEY,
         )
+    elif provider_name == cs.Provider.LMSTUDIO:
+        config = ModelConfig(
+            provider=provider_name,
+            model_id=model_id,
+            endpoint=settings.lmstudio_endpoint,
+            api_key=cs.DEFAULT_API_KEY,
+        )
     else:
         config = ModelConfig(provider=provider_name, model_id=model_id)
 
@@ -722,6 +749,9 @@ def _update_single_model_setting(role: cs.ModelRole, model_string: str) -> None:
 
     if provider == cs.Provider.OLLAMA and not kwargs[cs.FIELD_ENDPOINT]:
         kwargs[cs.FIELD_ENDPOINT] = settings.ollama_endpoint
+        kwargs[cs.FIELD_API_KEY] = cs.DEFAULT_API_KEY
+    elif provider == cs.Provider.LMSTUDIO and not kwargs[cs.FIELD_ENDPOINT]:
+        kwargs[cs.FIELD_ENDPOINT] = settings.lmstudio_endpoint
         kwargs[cs.FIELD_API_KEY] = cs.DEFAULT_API_KEY
 
     set_method(provider, model, **kwargs)

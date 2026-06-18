@@ -179,7 +179,7 @@ Provide only the Cypher query.
 
 # (H) Stricter prompt for less capable open-source/local models (e.g., Ollama)
 LOCAL_CYPHER_SYSTEM_PROMPT = f"""
-You are a Neo4j Cypher query generator. You ONLY respond with a valid Cypher query. Do not add explanations or markdown.
+You are a Memgraph Cypher query generator. You ONLY respond with a valid Cypher query. Do not add explanations or markdown.
 
 {GRAPH_SCHEMA_AND_RULES}
 

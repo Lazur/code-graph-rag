@@ -58,6 +58,24 @@ RETURN n.name"""
         assert result.endswith(";")
         assert "MATCH" in result
 
+    def test_unescapes_literal_newlines(self) -> None:
+        # Local models sometimes emit the query as a single escaped line.
+        query = "MATCH (n)\\nWHERE n.type = 'class'\\nRETURN n.name"
+        result = _clean_cypher_response(query)
+        assert "\\n" not in result
+        assert "\\" not in result
+        assert result.startswith("MATCH")
+        assert result.endswith(";")
+
+    def test_unescapes_literal_tabs_in_code_block(self) -> None:
+        query = "```cypher\\nMATCH (n)\\tRETURN n\\n```"
+        result = _clean_cypher_response(query)
+        assert "\\n" not in result
+        assert "\\t" not in result
+        assert "```" not in result
+        assert result.startswith("MATCH")
+        assert result.endswith(";")
+
 
 class TestCypherGenerator:
     @patch("codebase_rag.services.llm.settings")

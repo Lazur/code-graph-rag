@@ -40,11 +40,13 @@ HELP_MEMGRAPH_HOST = "Memgraph host"
 HELP_MEMGRAPH_PORT = "Memgraph port"
 HELP_ORCHESTRATOR = (
     "Specify orchestrator as provider:model "
-    "(e.g., ollama:llama3.2, openai:gpt-4, google:gemini-3.1-pro-preview)"
+    "(e.g., ollama:llama3.2, lmstudio:qwen/qwen3-30b-a3b, openai:gpt-4, "
+    "google:gemini-3.1-pro-preview)"
 )
 HELP_CYPHER_MODEL = (
     "Specify cypher model as provider:model "
-    "(e.g., ollama:codellama, google:gemini-3-flash-preview)"
+    "(e.g., ollama:codellama, lmstudio:text-to-cypher-gemma-3-4b-instruct-mlx, "
+    "google:gemini-3-flash-preview)"
 )
 HELP_NO_CONFIRM = "Disable confirmation prompts for edit operations (YOLO mode)"
 
